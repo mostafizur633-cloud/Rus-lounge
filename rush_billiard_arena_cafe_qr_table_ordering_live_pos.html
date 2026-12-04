@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rush Billiard Arena & Cafe — QR Table Ordering & Live POS</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+
+  <!-- QRCode.js for crisp, reliable QR code generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            lounge: {
+              950: '#090D10',
+              900: '#10161B',
+              800: '#182128',
+              700: '#232F39',
+            },
+            felt: {
+              900: '#0A2923',
+              800: '#103D34',
+            },
+            gold: {
+              400: '#F0CE65',
+              500: '#D4AF37',
+              600: '#B59224',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #090D10;
+      color: #F8FAFC;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.45); }
+      50% { box-shadow: 0 0 0 10px rgba(212, 175, 55, 0); }
+    }
+    .pulse-gold {
+      animation: pulseGold 2.2s infinite;
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printable-qr-card, #printable-qr-card * {
+        visibility: visible;
+      }
+      #printable-qr-card {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 360px !important;
+        border: 3px solid #D4AF37 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-gold-500 selection:text-lounge-950">
+
+  <!-- ===================================================================== -->
+  <!-- TOP NAVIGATION HEADER                                                 -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-lounge-900/95 backdrop-blur-md border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5">
+
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-felt-800 to-lounge-950 border border-gold-500/50 flex items-center justify-center shadow-lg shrink-0">
+          <!-- Custom SVG 8-Ball Emblem -->
+          <svg class="w-6 h-6" viewBox="0 0 36 36" fill="none">
+            <circle cx="18" cy="18" r="16" fill="#0D1114" stroke="#D4AF37" stroke-width="2.2"/>
+            <circle cx="18" cy="16" r="7.5" fill="#F8FAFC"/>
+            <text x="18" y="19.5" text-anchor="middle" fill="#090D10" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="10">8</text>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-display font-extrabold text-base sm:text-lg tracking-tight text-white leading-none">
+            RUSH BILLIARD <span class="text-gold-500">ARENA &amp; CAFE</span>
+          </h1>
+          <div class="flex items-center gap-2 mt-1">
+            <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <p id="sync-status-text" class="text-[11px] text-slate-400">Live Sync Active</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- View Switcher Tabs -->
+      <nav class="flex items-center bg-lounge-950 p-1 rounded-xl border border-white/10 w-full sm:w-auto justify-between sm:justify-start">
+        <button type="button" onclick="switchView('guest')" id="tab-btn-guest"
+          class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 bg-gold-500 text-lounge-950 shadow">
+          <span>🎱</span>
+          <span>Guest Menu</span>
+        </button>
+        <button type="button" onclick="switchView('counter')" id="tab-btn-counter"
+          class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-slate-300 hover:text-white">
+          <span>🧾</span>
+          <span>Counter / Kitchen</span>
+          <span id="counter-pending-badge" class="hidden ml-0.5 px-1.5 py-0.5 text-[10px] font-extrabold bg-emerald-500 text-lounge-950 rounded-full">0</span>
+        </button>
+        <button type="button" onclick="switchView('qr')" id="tab-btn-qr"
+          class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-slate-300 hover:text-white">
+          <span>📱</span>
+          <span>QR Code Studio</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT WORKSPACE                                                -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 pb-28">
+
+    <!-- =================================================================== -->
+    <!-- VIEW 1: GUEST TABLE MENU                                            -->
+    <!-- =================================================================== -->
+    <section id="view-guest" class="space-y-5">
+
+      <!-- Locked Table Banner -->
+      <div class="bg-gradient-to-r from-felt-900 via-felt-800 to-lounge-900 border border-gold-500/40 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-2xl bg-lounge-950/80 border border-gold-500/50 flex items-center justify-center text-2xl shrink-0">
+            🎱
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-[11px] uppercase tracking-widest font-bold text-gold-400">Active Table Station</span>
+              <span id="qr-locked-badge" class="hidden text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full font-bold">
+                ✓ QR Scanned &amp; Locked
+              </span>
+            </div>
+            <h2 id="guest-table-heading" class="font-display text-xl sm:text-2xl font-extrabold text-white tracking-tight mt-0.5">
+              Billiard Table 01
+            </h2>
+          </div>
+        </div>
+
+        <!-- Table Selector -->
+        <div id="table-switcher-box" class="flex items-center gap-2 bg-lounge-950/70 p-2 rounded-xl border border-white/10">
+          <label for="guest-table-select" class="text-xs text-slate-300 font-semibold pl-1">Switch Table:</label>
+          <select id="guest-table-select" onchange="setGuestTable(this.value, false)"
+            class="bg-lounge-800 text-white text-xs sm:text-sm font-bold rounded-lg px-3 py-1.5 border border-white/15 focus:outline-none focus:border-gold-500">
+            <!-- Populated by JS -->
+          </select>
+        </div>
+      </div>
+
+      <!-- Guest Live Order Status Tracker -->
+      <div id="guest-session-tracker" class="hidden bg-lounge-900 border border-emerald-500/40 rounded-2xl p-4 sm:p-5 shadow-xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-3 h-3 rounded-full bg-emerald-400 animate-ping"></span>
+            <div>
+              <p class="text-[11px] uppercase tracking-wider font-bold text-emerald-400">Live Kitchen &amp; Table Tracker</p>
+              <h3 class="font-display text-base sm:text-lg font-extrabold text-white">
+                Order <span id="tracker-order-number" class="text-gold-400">#ORD-000</span> • <span id="tracker-table-label">Billiard Table 01</span>
+              </h3>
+            </div>
+          </div>
+          <button type="button" onclick="openReceiptModal(activeSessionOrderId)" class="text-xs bg-white/10 hover:bg-white/20 text-white font-bold px-3.5 py-2 rounded-xl transition">
+            View Order Ticket
+          </button>
+        </div>
+
+        <!-- 3-Step Visual Progress Bar -->
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <div id="step-pending" class="p-2.5 rounded-xl border text-center transition">
+            <p class="text-base">📩</p>
+            <p class="text-xs font-bold mt-0.5">Pending</p>
+            <p class="text-[10px] opacity-75">Sent to Counter</p>
+          </div>
+          <div id="step-preparing" class="p-2.5 rounded-xl border text-center transition">
+            <p class="text-base">🔥</p>
+            <p class="text-xs font-bold mt-0.5">Preparing</p>
+            <p class="text-[10px] opacity-75">Chef Cooking</p>
+          </div>
+          <div id="step-served" class="p-2.5 rounded-xl border text-center transition">
+            <p class="text-base">🍽️</p>
+            <p class="text-xs font-bold mt-0.5">Served</p>
+            <p class="text-[10px] opacity-75">Enjoy Your Game!</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search Bar & Category Filter Pills -->
+      <div class="space-y-3">
+        <div class="relative">
+          <input type="text" id="menu-search-input" oninput="renderGuestMenu()"
+            placeholder="Search burgers, wings, platters, shakes, cold drinks..."
+            class="w-full bg-lounge-900 border border-white/10 rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-gold-500 transition">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+          </svg>
+        </div>
+
+        <div id="guest-category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Menu Cards Grid -->
+      <div id="guest-menu-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated by JS -->
+      </div>
+
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 2: LIVE COUNTER & KITCHEN ORDER BOARD                          -->
+    <!-- =================================================================== -->
+    <section id="view-counter" class="hidden space-y-5">
+
+      <!-- Counter Header & Actions -->
+      <div class="bg-lounge-900 border border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h2 class="font-display text-xl font-extrabold text-white">Live Counter &amp; Kitchen Dispatch</h2>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Incoming QR orders from all Billiard &amp; Sofa tables appear here automatically.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="toggleSoundAlert()" id="sound-btn"
+            class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 transition">
+            <span>🔔</span> Sound Alert: ON
+          </button>
+          <button type="button" onclick="openMenuManagerModal()"
+            class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-lounge-800 hover:bg-lounge-700 text-gold-400 border border-gold-500/40 transition">
+            + Add / Edit Menu Item
+          </button>
+          <button type="button" onclick="createDemoOrder()"
+            class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-gold-500 hover:bg-gold-400 text-lounge-950 shadow transition">
+            + Test Incoming Order
+          </button>
+        </div>
+      </div>
+
+      <!-- Daily Revenue & Order Counter Summary Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="bg-lounge-900 border border-white/10 rounded-2xl p-4">
+          <p class="text-[11px] uppercase tracking-wider font-bold text-slate-400">New / Pending</p>
+          <p id="kpi-pending" class="font-display text-2xl sm:text-3xl font-extrabold text-amber-400 mt-1">0</p>
+        </div>
+        <div class="bg-lounge-900 border border-white/10 rounded-2xl p-4">
+          <p class="text-[11px] uppercase tracking-wider font-bold text-slate-400">In Kitchen</p>
+          <p id="kpi-preparing" class="font-display text-2xl sm:text-3xl font-extrabold text-sky-400 mt-1">0</p>
+        </div>
+        <div class="bg-lounge-900 border border-white/10 rounded-2xl p-4">
+          <p class="text-[11px] uppercase tracking-wider font-bold text-slate-400">Total Orders Today</p>
+          <p id="kpi-total-orders" class="font-display text-2xl sm:text-3xl font-extrabold text-white mt-1">0</p>
+        </div>
+        <div class="bg-lounge-900 border border-gold-500/30 rounded-2xl p-4">
+          <p class="text-[11px] uppercase tracking-wider font-bold text-gold-400">Daily QR Revenue</p>
+          <p id="kpi-total-revenue" class="font-display text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1">৳0</p>
+        </div>
+      </div>
+
+      <!-- Filter Tabs for Counter -->
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <div class="flex items-center gap-2 bg-lounge-900 p-1 rounded-xl border border-white/10">
+          <button type="button" onclick="setCounterFilter('active')" id="cfilter-active" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-gold-500 text-lounge-950">Active Orders</button>
+          <button type="button" onclick="setCounterFilter('all')" id="cfilter-all" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white">All Orders (Incl. Paid)</button>
+        </div>
+        <button type="button" onclick="archivePaidOrders()" class="text-xs text-slate-400 hover:text-rose-400 font-semibold px-3 py-1.5 rounded-lg border border-white/10 transition">
+          Clear Completed History
+        </button>
+      </div>
+
+      <!-- Live Orders Cards Grid -->
+      <div id="counter-orders-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated by JS -->
+      </div>
+
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 3: QR CODE STUDIO                                              -->
+    <!-- =================================================================== -->
+    <section id="view-qr" class="hidden space-y-6">
+
+      <div class="bg-lounge-900 border border-white/10 rounded-2xl p-4 sm:p-6 space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-5">
+          <div>
+            <span class="inline-block text-[11px] font-extrabold uppercase tracking-widest text-gold-400 bg-gold-500/10 border border-gold-500/30 px-2.5 py-1 rounded-lg mb-2">
+              Table QR Tent Generator
+            </span>
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold text-white">Billiard &amp; Dining Table QR Code Studio</h2>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1">
+              Generate scannable QR codes for every billiard and sofa station. Scanning automatically locks the guest to that table.
+            </p>
+          </div>
+        </div>
+
+        <!-- Hosting Environment Warning Banner -->
+        <div id="hosting-warning-banner" class="hidden bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 flex items-start gap-3">
+          <span class="text-xl shrink-0">⚠️</span>
+          <div class="text-xs sm:text-sm text-amber-200 space-y-1">
+            <p class="font-bold text-amber-300">Temporary Preview / Local URL Detected</p>
+            <p class="leading-relaxed">
+              You are currently viewing this file on a local or preview URL (<code id="detected-origin-text" class="bg-black/40 px-1.5 py-0.5 rounded text-amber-100"></code>). Other phones cannot reach local URLs over the internet.
+              <strong>Once you host this HTML file on Netlify Drop or GitHub Pages, this URL automatically becomes a public <code>https://...</code> link that any phone can scan!</strong>
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+          <!-- Left Column: Station Picker & Base URL Settings -->
+          <div class="lg:col-span-7 space-y-5 bg-lounge-950/70 p-4 sm:p-5 rounded-2xl border border-white/10">
+
+            <!-- Step 1: Select Station -->
+            <div>
+              <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2.5">
+                1. Choose Billiard or Sofa Table
+              </label>
+              <div id="qr-station-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- Step 2: Editable Custom Live Base URL -->
+            <div class="space-y-2 pt-2 border-t border-white/10">
+              <div class="flex items-center justify-between gap-2">
+                <label for="qr-base-url-input" class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                  2. Custom Live Base URL
+                </label>
+                <button type="button" onclick="resetBaseUrlToCurrent()" class="text-[11px] text-gold-400 hover:underline font-semibold">
+                  Reset to Current Page URL
+                </button>
+              </div>
+              <input type="url" id="qr-base-url-input" oninput="regenerateActiveQR()"
+                placeholder="https://your-site.netlify.app/index.html"
+                class="w-full bg-lounge-900 border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white font-mono focus:outline-none focus:border-gold-500">
+              <p class="text-[11px] text-slate-400">
+                Full encoded QR link: <span id="qr-full-preview-url" class="text-gold-400 font-mono break-all"></span>
+              </p>
+            </div>
+
+            <!-- Step 3: Export & Test Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <button type="button" onclick="downloadQRCodePNG()"
+                class="bg-gold-500 hover:bg-gold-400 text-lounge-950 font-display font-extrabold text-xs sm:text-sm py-3.5 px-4 rounded-xl shadow-lg transition flex items-center justify-center gap-2">
+                <span>⬇️</span> Download QR PNG
+              </button>
+              <button type="button" onclick="window.print()"
+                class="bg-felt-800 hover:bg-felt-700 text-white border border-gold-500/40 font-display font-bold text-xs sm:text-sm py-3.5 px-4 rounded-xl transition flex items-center justify-center gap-2">
+                <span>🖨️</span> Print Table Tent Card
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+              <button type="button" onclick="simulateQRScan()"
+                class="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1.5 transition">
+                <span>🔍</span> Simulate Scanning This Table's QR
+              </button>
+              <button type="button" onclick="copyQRUrl()"
+                class="text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5 transition">
+                <span>📋</span> Copy Table Link
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: Printable Table Tent Card Preview -->
+          <div class="lg:col-span-5 flex flex-col items-center">
+            <div id="printable-qr-card" class="w-full max-w-sm bg-gradient-to-b from-lounge-950 via-lounge-900 to-felt-900 border-2 border-gold-500 rounded-3xl p-6 text-center shadow-2xl space-y-4">
+              <div class="flex items-center justify-center gap-2">
+                <span class="text-xl">🎱</span>
+                <p class="font-display font-extrabold text-sm tracking-wider text-gold-400 uppercase">Rush Billiard Arena &amp; Cafe</p>
+              </div>
+              <div class="border-y border-white/10 py-2">
+                <p class="text-[11px] uppercase tracking-widest text-slate-400 font-bold">Scan to Order Food &amp; Drinks</p>
+                <h3 id="qr-card-table-name" class="font-display text-2xl font-extrabold text-white mt-0.5">Billiard Table 01</h3>
+              </div>
+              <div class="bg-white p-4 rounded-2xl inline-flex items-center justify-center mx-auto shadow-inner">
+                <div id="qr-code-container"></div>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed">
+                Point your phone camera at the QR code to browse our live menu and order directly to your table.
+              </p>
+              <p class="text-[10px] font-bold uppercase tracking-widest text-gold-500/80">
+                Fast Delivery • Fresh Kitchen • Live Tracking
+              </p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- FLOATING GUEST CART BAR                                               -->
+  <!-- ===================================================================== -->
+  <div id="guest-cart-bar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-2xl">
+    <button type="button" onclick="openCartModal()"
+      class="w-full bg-gold-500 hover:bg-gold-400 text-lounge-950 rounded-2xl px-5 py-3.5 shadow-2xl pulse-gold flex items-center justify-between gap-3 transition">
+      <div class="flex items-center gap-3">
+        <span id="cart-bar-count" class="bg-lounge-950 text-gold-400 font-display font-extrabold text-xs px-2.5 py-1 rounded-lg">0 items</span>
+        <span class="font-display font-extrabold text-sm sm:text-base">Review Order &amp; Send to Kitchen</span>
+      </div>
+      <span id="cart-bar-total" class="font-display font-extrabold text-base sm:text-lg">৳0</span>
+    </button>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CART & CHECKOUT MODAL                                                 -->
+  <!-- ===================================================================== -->
+  <div id="cart-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-lounge-900 border border-white/15 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <h3 class="font-display text-lg font-extrabold text-white">Your Table Order</h3>
+          <p id="cart-modal-table" class="text-xs font-bold text-gold-400">Billiard Table 01</p>
+        </div>
+        <button type="button" onclick="closeCartModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div id="cart-items-list" class="flex-1 overflow-y-auto space-y-2.5 pr-1">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="space-y-3 border-t border-white/10 pt-3">
+        <div>
+          <label for="order-guest-name" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Player / Guest Name (Optional)</label>
+          <input type="text" id="order-guest-name" placeholder="e.g., Tanvir / Table Group"
+            class="w-full bg-lounge-950 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-gold-500">
+        </div>
+        <div>
+          <label for="order-special-notes" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Kitchen Notes (Optional)</label>
+          <input type="text" id="order-special-notes" placeholder="e.g., Extra spicy, less ice, serve with sauce..."
+            class="w-full bg-lounge-950 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-gold-500">
+        </div>
+        <div class="flex items-center justify-between text-base font-display font-extrabold pt-1">
+          <span class="text-slate-300">Total Payable</span>
+          <span id="cart-modal-total" class="text-gold-400 text-xl">৳0</span>
+        </div>
+        <button type="button" onclick="placeGuestOrder()"
+          class="w-full bg-gold-500 hover:bg-gold-400 text-lounge-950 font-display font-extrabold py-3.5 rounded-xl shadow-lg transition text-sm sm:text-base">
+          Confirm &amp; Send Order to Kitchen 🎱
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- ORDER TICKET / RECEIPT MODAL                                          -->
+  <!-- ===================================================================== -->
+  <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-lounge-900 border border-gold-500/40 w-full max-w-md rounded-3xl p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <p class="text-[11px] uppercase tracking-widest font-bold text-gold-400">Rush Billiard Arena &amp; Cafe</p>
+          <h3 id="receipt-order-id" class="font-display text-xl font-extrabold text-white">#ORD-101</h3>
+        </div>
+        <button type="button" onclick="closeReceiptModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div id="receipt-body" class="space-y-3 text-sm">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="flex items-center gap-2 pt-2 border-t border-white/10">
+        <button type="button" onclick="closeReceiptModal()" class="flex-1 bg-lounge-800 hover:bg-lounge-700 text-white font-bold py-2.5 rounded-xl text-xs transition">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MENU ITEM MANAGER MODAL (COUNTER / ADMIN)                             -->
+  <!-- ===================================================================== -->
+  <div id="menu-manager-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-lounge-900 border border-white/15 w-full max-w-2xl rounded-3xl p-5 sm:p-6 space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h3 class="font-display text-lg font-extrabold text-white">Cafe Menu Manager</h3>
+        <button type="button" onclick="closeMenuManagerModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <!-- Add / Edit Form -->
+      <form id="menu-item-form" onsubmit="saveMenuItem(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-lounge-950 p-3.5 rounded-2xl border border-white/10">
+        <input type="hidden" id="edit-item-id">
+        <div class="sm:col-span-5">
+          <input type="text" id="edit-item-name" required placeholder="Item Name (e.g. Club Sandwich)"
+            class="w-full bg-lounge-900 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-gold-500">
+        </div>
+        <div class="sm:col-span-3">
+          <select id="edit-item-category" class="w-full bg-lounge-900 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-gold-500">
+            <option value="Burgers">Burgers</option>
+            <option value="Wings & Snacks">Wings &amp; Snacks</option>
+            <option value="Platters">Platters</option>
+            <option value="Shakes & Coffee">Shakes &amp; Coffee</option>
+            <option value="Cold Drinks">Cold Drinks</option>
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <input type="number" id="edit-item-price" required min="1" placeholder="Price ৳"
+            class="w-full bg-lounge-900 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-gold-500">
+        </div>
+        <div class="sm:col-span-2">
+          <input type="text" id="edit-item-emoji" placeholder="🍔" maxlength="4"
+            class="w-full bg-lounge-900 border border-white/15 rounded-xl px-3 py-2 text-xs text-white text-center focus:outline-none focus:border-gold-500">
+        </div>
+        <div class="sm:col-span-9">
+          <input type="text" id="edit-item-desc" placeholder="Short description (optional)"
+            class="w-full bg-lounge-900 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-gold-500">
+        </div>
+        <div class="sm:col-span-3 flex gap-1.5">
+          <button type="submit" class="flex-1 bg-gold-500 hover:bg-gold-400 text-lounge-950 font-extrabold text-xs py-2 rounded-xl transition">
+            Save Item
+          </button>
+          <button type="button" onclick="resetMenuForm()" class="px-2.5 bg-lounge-800 hover:bg-lounge-700 text-slate-300 text-xs rounded-xl">
+            Clear
+          </button>
+        </div>
+      </form>
+
+      <!-- Existing Menu List -->
+      <div id="menu-manager-list" class="flex-1 overflow-y-auto space-y-2 pr-1">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFICATION                                                    -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed top-20 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION SCRIPT                                                    -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // DATA & STATE
+    // =========================================================================
+    const STATIONS = [
+      'Billiard Table 01',
+      'Billiard Table 02',
+      'Billiard Table 03',
+      'Billiard Table 04',
+      'Billiard Table 05',
+      'Billiard Table 06',
+      'Billiard Table 07',
+      'Billiard Table 08',
+      'Sofa Table 01',
+      'Sofa Table 02',
+      'Sofa Table 03',
+      'Sofa Table 04',
+      'Sofa Table 05',
+      'Sofa Table 06'
+    ];
+
+    const DEFAULT_MENU = [
+      { id: 'm1', name: 'Classic Smash Burger', category: 'Burgers', price: 260, emoji: '🍔', desc: 'Juicy beef patty, cheddar, house sauce & brioche bun', available: true },
+      { id: 'm2', name: 'Double Cheese Billiard Burger', category: 'Burgers', price: 380, emoji: '🧀', desc: 'Double patty, melted double cheese & caramelized onions', available: true },
+      { id: 'm3', name: 'Crispy Peri-Peri Burger', category: 'Burgers', price: 290, emoji: '🍗', desc: 'Crunchy spiced chicken fillet with garlic mayo', available: true },
+      { id: 'm4', name: 'BBQ Glazed Wings (6 pcs)', category: 'Wings & Snacks', price: 280, emoji: '🍖', desc: 'Smoky honey-BBQ wings served with ranch dip', available: true },
+      { id: 'm5', name: 'Naga Spicy Wings (6 pcs)', category: 'Wings & Snacks', price: 300, emoji: '🌶️', desc: 'Fiery naga glaze for bold spice lovers', available: true },
+      { id: 'm6', name: 'Loaded Cheesy Fries', category: 'Wings & Snacks', price: 190, emoji: '🍟', desc: 'Crispy fries topped with cheese sauce & jalapenos', available: true },
+      { id: 'm7', name: 'Chicken Popcorn & Dip', category: 'Wings & Snacks', price: 220, emoji: '🍿', desc: 'Bite-sized crispy chicken with spicy mayo', available: true },
+      { id: 'm8', name: 'Rush Arena Special Platter', category: 'Platters', price: 550, emoji: '🍛', desc: 'Fried rice, BBQ chicken quarter, wedges & coleslaw', available: true },
+      { id: 'm9', name: 'Grilled Chicken Steak Platter', category: 'Platters', price: 620, emoji: '🥩', desc: 'Herb-grilled breast, mashed potato & sautéed veggies', available: true },
+      { id: 'm10', name: 'Oreo Thick Milkshake', category: 'Shakes & Coffee', price: 220, emoji: '🥤', desc: 'Creamy vanilla ice cream blended with crushed Oreo', available: true },
+      { id: 'm11', name: 'Belgian Chocolate Shake', category: 'Shakes & Coffee', price: 240, emoji: '🍫', desc: 'Rich dark cocoa shake topped with whipped cream', available: true },
+      { id: 'm12', name: 'Iced Caramel Latte', category: 'Shakes & Coffee', price: 210, emoji: '☕', desc: 'Double espresso over chilled milk & caramel drizzle', available: true },
+      { id: 'm13', name: 'Fresh Mint Lemon Mojito', category: 'Cold Drinks', price: 150, emoji: '🍋', desc: 'Refreshing lime, crushed mint & sparkling soda', available: true },
+      { id: 'm14', name: 'Chilled Soft Drink (Can)', category: 'Cold Drinks', price: 60, emoji: '🥫', desc: 'Ice-cold 250ml beverage straight from the chiller', available: true },
+      { id: 'm15', name: 'Mineral Water (500ml)', category: 'Cold Drinks', price: 30, emoji: '💧', desc: 'Chilled purified drinking water', available: true }
+    ];
+
+    const STORAGE_KEYS = {
+      MENU: 'rush_billiard_menu_v1',
+      ORDERS: 'rush_billiard_orders_v1',
+      ORDER_SEQ: 'rush_billiard_order_seq_v1'
+    };
+
+    let menuItems = [];
+    let orders = [];
+    let orderSeq = 101;
+    let cart = {}; // { itemId: qty }
+    let selectedCategory = 'All';
+    let currentTable = STATIONS[0];
+    let isTableLocked = false;
+    let activeSessionOrderId = null;
+    let counterFilter = 'active';
+    let soundAlertEnabled = true;
+    let selectedQRStation = STATIONS[0];
+    let qrCodeInstance = null;
+    let broadcastChannel = null;
+
+    // =========================================================================
+    // STORAGE & LIVE SYNC HELPERS
+    // =========================================================================
+    function safeLoad(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeSave(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        // Fallback to in-memory state if storage is restricted
+      }
+    }
+
+    function initSync() {
+      menuItems = safeLoad(STORAGE_KEYS.MENU, DEFAULT_MENU);
+      orders = safeLoad(STORAGE_KEYS.ORDERS, []);
+      orderSeq = safeLoad(STORAGE_KEYS.ORDER_SEQ, 101);
+
+      try {
+        if ('BroadcastChannel' in window) {
+          broadcastChannel = new BroadcastChannel('rush_billiard_pos_sync');
+          broadcastChannel.onmessage = (event) => {
+            if (event.data && event.data.type === 'SYNC_UPDATE') {
+              const prevPendingCount = orders.filter(o => o.status === 'pending').length;
+              menuItems = safeLoad(STORAGE_KEYS.MENU, menuItems);
+              orders = safeLoad(STORAGE_KEYS.ORDERS, orders);
+              orderSeq = safeLoad(STORAGE_KEYS.ORDER_SEQ, orderSeq);
+              const newPendingCount = orders.filter(o => o.status === 'pending').length;
+              if (newPendingCount > prevPendingCount && soundAlertEnabled) {
+                playOrderChime();
+              }
+              refreshAllViews();
+            }
+          };
+        }
+      } catch (e) {
+        // Ignore if BroadcastChannel is blocked
+      }
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEYS.ORDERS || e.key === STORAGE_KEYS.MENU) {
+          menuItems = safeLoad(STORAGE_KEYS.MENU, menuItems);
+          orders = safeLoad(STORAGE_KEYS.ORDERS, orders);
+          refreshAllViews();
+        }
+      });
+    }
+
+    function broadcastSync() {
+      safeSave(STORAGE_KEYS.MENU, menuItems);
+      safeSave(STORAGE_KEYS.ORDERS, orders);
+      safeSave(STORAGE_KEYS.ORDER_SEQ, orderSeq);
+      try {
+        if (broadcastChannel) {
+          broadcastChannel.postMessage({ type: 'SYNC_UPDATE' });
+        }
+      } catch (e) {
+        // Ignore
+      }
+    }
+
+    // =========================================================================
+    // AUDIO CHIME (WEB AUDIO API)
+    // =========================================================================
+    function playOrderChime() {
+      if (!soundAlertEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const notes = [587.33, 880]; // D5 -> A5 pleasant bell
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.14 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.36);
+        });
+      } catch (e) {
+        // Ignore audio restrictions
+      }
+    }
+
+    function toggleSoundAlert() {
+      soundAlertEnabled = !soundAlertEnabled;
+      const btn = document.getElementById('sound-btn');
+      if (soundAlertEnabled) {
+        btn.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 transition';
+        btn.innerHTML = '<span>🔔</span> Sound Alert: ON';
+        playOrderChime();
+      } else {
+        btn.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-lounge-800 text-slate-400 border border-white/10 flex items-center gap-1.5 transition';
+        btn.innerHTML = '<span>🔕</span> Sound Alert: OFF';
+      }
+    }
+
+    // =========================================================================
+    // TOASTS & NAVIGATION
+    // =========================================================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white border-rose-400'
+        : type === 'info'
+          ? 'bg-sky-600 text-white border-sky-400'
+          : 'bg-emerald-600 text-white border-emerald-400';
+      toast.className = `${colors} border px-4 py-2.5 rounded-xl shadow-2xl text-xs sm:text-sm font-bold transition-all transform translate-y-0`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function switchView(viewName) {
+      const views = ['guest', 'counter', 'qr'];
+      views.forEach(v => {
+        const section = document.getElementById(`view-${v}`);
+        const btn = document.getElementById(`tab-btn-${v}`);
+        if (v === viewName) {
+          section.classList.remove('hidden');
+          btn.className = 'flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 bg-gold-500 text-lounge-950 shadow';
+        } else {
+          section.classList.add('hidden');
+          btn.className = 'flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-slate-300 hover:text-white';
+        }
+      });
+
+      if (viewName === 'counter') renderCounterBoard();
+      if (viewName === 'qr') regenerateActiveQR();
+      if (viewName === 'guest') {
+        renderGuestMenu();
+        updateGuestCartBar();
+      }
+    }
+
+    // =========================================================================
+    // TABLE SELECTION & QR LOCKING
+    // =========================================================================
+    function initTableDropdown() {
+      const select = document.getElementById('guest-table-select');
+      select.innerHTML = STATIONS.map(st => `<option value="${st}">${st}</option>`).join('');
+
+      const params = new URLSearchParams(window.location.search);
+      const tableParam = params.get('table');
+      if (tableParam && STATIONS.includes(tableParam)) {
+        setGuestTable(tableParam, true);
+      } else {
+        setGuestTable(STATIONS[0], false);
+      }
+    }
+
+    function setGuestTable(tableName, lockedByQR) {
+      currentTable = tableName;
+      isTableLocked = lockedByQR;
+      document.getElementById('guest-table-heading').textContent = tableName;
+      document.getElementById('guest-table-select').value = tableName;
+
+      const badge = document.getElementById('qr-locked-badge');
+      const select = document.getElementById('guest-table-select');
+      if (lockedByQR) {
+        badge.classList.remove('hidden');
+        select.disabled = true;
+        select.classList.add('opacity-60', 'cursor-not-allowed');
+      } else {
+        badge.classList.add('hidden');
+        select.disabled = false;
+        select.classList.remove('opacity-60', 'cursor-not-allowed');
+      }
+    }
+
+    // =========================================================================
+    // GUEST MENU & CART
+    // =========================================================================
+    function renderCategoryPills() {
+      const categories = ['All', ...new Set(menuItems.map(i => i.category))];
+      const container = document.getElementById('guest-category-pills');
+      container.innerHTML = categories.map(cat => {
+        const active = cat === selectedCategory;
+        return `<button type="button" onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
+          class="px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition ${active ? 'bg-gold-500 text-lounge-950 shadow' : 'bg-lounge-900 text-slate-300 border border-white/10 hover:border-gold-500/40'}">
+          ${cat}
+        </button>`;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategoryPills();
+      renderGuestMenu();
+    }
+
+    function renderGuestMenu() {
+      const search = (document.getElementById('menu-search-input').value || '').trim().toLowerCase();
+      const filtered = menuItems.filter(item => {
+        const matchCat = selectedCategory === 'All' || item.category === selectedCategory;
+        const matchText = !search || item.name.toLowerCase().includes(search) || (item.desc && item.desc.toLowerCase().includes(search)) || item.category.toLowerCase().includes(search);
+        return matchCat && matchText;
+      });
+
+      const grid = document.getElementById('guest-menu-grid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-lounge-900 border border-white/10 rounded-2xl p-8 text-center text-slate-400 text-sm">
+          No menu items match your search. Try another keyword or category.
+        </div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(item => {
+        const qty = cart[item.id] || 0;
+        const isAvailable = item.available !== false;
+        return `
+          <div class="bg-lounge-900 border ${qty > 0 ? 'border-gold-500/60' : 'border-white/10'} rounded-2xl p-4 flex flex-col justify-between gap-3 transition hover:border-gold-500/40 ${!isAvailable ? 'opacity-55' : ''}">
+            <div class="flex items-start gap-3.5">
+              <div class="w-14 h-14 rounded-2xl bg-lounge-950 border border-white/10 flex items-center justify-center text-3xl shrink-0">
+                ${item.emoji || '🍽️'}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-gold-400 bg-gold-500/10 px-2 py-0.5 rounded-md">${item.category}</span>
+                  ${!isAvailable ? '<span class="text-[10px] font-bold text-rose-400 bg-rose-500/15 px-2 py-0.5 rounded-md">Sold Out</span>' : ''}
+                </div>
+                <h3 class="font-display font-bold text-base text-white mt-1 leading-snug">${escapeHtml(item.name)}</h3>
+                <p class="text-xs text-slate-400 mt-1 line-clamp-2">${escapeHtml(item.desc || '')}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-white/5">
+              <span class="font-display font-extrabold text-lg text-gold-400">৳${item.price}</span>
+              ${!isAvailable ? `
+                <span class="text-xs font-bold text-slate-500 px-3 py-1.5">Unavailable</span>
+              ` : qty === 0 ? `
+                <button type="button" onclick="updateCart('${item.id}', 1)"
+                  class="bg-felt-800 hover:bg-felt-700 text-white border border-gold-500/40 text-xs font-bold px-4 py-2 rounded-xl transition">
+                  + Add to Order
+                </button>
+              ` : `
+                <div class="flex items-center gap-2 bg-lounge-950 border border-gold-500/40 rounded-xl p-1">
+                  <button type="button" onclick="updateCart('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-lounge-800 hover:bg-lounge-700 text-white font-bold text-sm">−</button>
+                  <span class="w-6 text-center text-xs font-extrabold text-gold-400">${qty}</span>
+                  <button type="button" onclick="updateCart('${item.id}', 1)" class="w-7 h-7 rounded-lg bg-gold-500 hover:bg-gold-400 text-lounge-950 font-extrabold text-sm">+</button>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateCart(itemId, delta) {
+      const next = (cart[itemId] || 0) + delta;
+      if (next <= 0) {
+        delete cart[itemId];
+      } else {
+        cart[itemId] = next;
+      }
+      renderGuestMenu();
+      updateGuestCartBar();
+      if (!document.getElementById('cart-modal').classList.contains('hidden')) {
+        renderCartModal();
+      }
+    }
+
+    function getCartSummary() {
+      let count = 0;
+      let total = 0;
+      const items = [];
+      for (const [id, qty] of Object.entries(cart)) {
+        const item = menuItems.find(m => m.id === id);
+        if (item && qty > 0) {
+          count += qty;
+          total += item.price * qty;
+          items.push({ ...item, qty });
+        }
+      }
+      return { count, total, items };
+    }
+
+    function updateGuestCartBar() {
+      const { count, total } = getCartSummary();
+      const bar = document.getElementById('guest-cart-bar');
+      const guestVisible = !document.getElementById('view-guest').classList.contains('hidden');
+      if (count > 0 && guestVisible) {
+        bar.classList.remove('hidden');
+        document.getElementById('cart-bar-count').textContent = `${count} ${count === 1 ? 'item' : 'items'}`;
+        document.getElementById('cart-bar-total').textContent = `৳${total}`;
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    function openCartModal() {
+      renderCartModal();
+      document.getElementById('cart-modal').classList.remove('hidden');
+    }
+
+    function closeCartModal() {
+      document.getElementById('cart-modal').classList.add('hidden');
+    }
+
+    function renderCartModal() {
+      const { items, total } = getCartSummary();
+      document.getElementById('cart-modal-table').textContent = currentTable;
+      document.getElementById('cart-modal-total').textContent = `৳${total}`;
+
+      const list = document.getElementById('cart-items-list');
+      if (items.length === 0) {
+        list.innerHTML = `<p class="text-sm text-slate-400 text-center py-6">Your order cart is empty.</p>`;
+        return;
+      }
+
+      list.innerHTML = items.map(item => `
+        <div class="flex items-center justify-between gap-3 bg-lounge-950 border border-white/10 rounded-xl p-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-xl">${item.emoji || '🍽️'}</span>
+            <div class="min-w-0">
+              <p class="font-bold text-sm text-white truncate">${escapeHtml(item.name)}</p>
+              <p class="text-xs text-gold-400 font-semibold">৳${item.price} × ${item.qty} = ৳${item.price * item.qty}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="updateCart('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-lounge-800 text-white font-bold text-sm">−</button>
+            <span class="w-5 text-center text-xs font-bold">${item.qty}</span>
+            <button type="button" onclick="updateCart('${item.id}', 1)" class="w-7 h-7 rounded-lg bg-gold-500 text-lounge-950 font-extrabold text-sm">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function placeGuestOrder() {
+      const { items, total } = getCartSummary();
+      if (items.length === 0) {
+        showToast('Please add at least one item first.', 'error');
+        return;
+      }
+
+      const guestName = (document.getElementById('order-guest-name').value || '').trim() || 'Walk-in Guest';
+      const notes = (document.getElementById('order-special-notes').value || '').trim();
+
+      const newOrder = {
+        id: `ORD-${orderSeq++}`,
+        table: currentTable,
+        guestName,
+        notes,
+        items: items.map(i => ({ id: i.id, name: i.name, price: i.price, qty: i.qty, emoji: i.emoji })),
+        total,
+        status: 'pending',
+        createdAt: new Date().toISOString()
+      };
+
+      orders.unshift(newOrder);
+      activeSessionOrderId = newOrder.id;
+      cart = {};
+      document.getElementById('order-special-notes').value = '';
+
+      broadcastSync();
+      closeCartModal();
+      playOrderChime();
+      refreshAllViews();
+      showToast(`Order ${newOrder.id} sent to Kitchen for ${currentTable}!`);
+    }
+
+    function renderGuestTracker() {
+      const tracker = document.getElementById('guest-session-tracker');
+      if (!activeSessionOrderId) {
+        tracker.classList.add('hidden');
+        return;
+      }
+      const order = orders.find(o => o.id === activeSessionOrderId);
+      if (!order) {
+        tracker.classList.add('hidden');
+        return;
+      }
+
+      tracker.classList.remove('hidden');
+      document.getElementById('tracker-order-number').textContent = `#${order.id}`;
+      document.getElementById('tracker-table-label').textContent = order.table;
+
+      const steps = ['pending', 'preparing', 'served'];
+      const currentIdx = order.status === 'paid' ? 2 : steps.indexOf(order.status);
+
+      steps.forEach((step, idx) => {
+        const el = document.getElementById(`step-${step}`);
+        if (idx <= currentIdx) {
+          el.className = 'p-2.5 rounded-xl border border-emerald-500/60 bg-emerald-500/15 text-emerald-300 text-center transition';
+        } else {
+          el.className = 'p-2.5 rounded-xl border border-white/10 bg-lounge-950/60 text-slate-500 text-center transition';
+        }
+      });
+    }
+
+    // =========================================================================
+    // COUNTER / KITCHEN BOARD
+    // =========================================================================
+    function setCounterFilter(filter) {
+      counterFilter = filter;
+      const activeBtn = document.getElementById('cfilter-active');
+      const allBtn = document.getElementById('cfilter-all');
+      if (filter === 'active') {
+        activeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-gold-500 text-lounge-950';
+        allBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white';
+      } else {
+        allBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-gold-500 text-lounge-950';
+        activeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white';
+      }
+      renderCounterBoard();
+    }
+
+    function renderCounterBoard() {
+      const pendingCount = orders.filter(o => o.status === 'pending').length;
+      const preparingCount = orders.filter(o => o.status === 'preparing').length;
+      const totalRevenue = orders.reduce((sum, o) => sum + o.total, 0);
+
+      document.getElementById('kpi-pending').textContent = pendingCount;
+      document.getElementById('kpi-preparing').textContent = preparingCount;
+      document.getElementById('kpi-total-orders').textContent = orders.length;
+      document.getElementById('kpi-total-revenue').textContent = `৳${totalRevenue.toLocaleString()}`;
+
+      const badge = document.getElementById('counter-pending-badge');
+      if (pendingCount > 0) {
+        badge.textContent = pendingCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      const visibleOrders = counterFilter === 'active'
+        ? orders.filter(o => o.status !== 'paid')
+        : orders;
+
+      const grid = document.getElementById('counter-orders-grid');
+      if (visibleOrders.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-lounge-900 border border-white/10 rounded-2xl p-10 text-center space-y-2">
+            <p class="text-3xl">🎱</p>
+            <p class="font-display font-bold text-white text-base">No ${counterFilter === 'active' ? 'active' : ''} orders right now</p>
+            <p class="text-xs text-slate-400">Orders placed from Guest Menu or "+ Test Incoming Order" will appear here live.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = visibleOrders.map(order => {
+        const statusStyles = {
+          pending: { bg: 'border-amber-500/50', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40', label: '📩 New / Pending' },
+          preparing: { bg: 'border-sky-500/50', badge: 'bg-sky-500/20 text-sky-300 border-sky-500/40', label: '🔥 Preparing' },
+          served: { bg: 'border-emerald-500/50', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40', label: '🍽️ Served' },
+          paid: { bg: 'border-white/10 opacity-75', badge: 'bg-white/10 text-slate-300 border-white/20', label: '✅ Paid & Closed' }
+        }[order.status];
+
+        const timeStr = new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        let nextActionBtn = '';
+        if (order.status === 'pending') {
+          nextActionBtn = `<button type="button" onclick="advanceOrderStatus('${order.id}', 'preparing')" class="flex-1 bg-sky-500 hover:bg-sky-400 text-lounge-950 font-extrabold text-xs py-2.5 rounded-xl transition">Start Preparing 🔥</button>`;
+        } else if (order.status === 'preparing') {
+          nextActionBtn = `<button type="button" onclick="advanceOrderStatus('${order.id}', 'served')" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-lounge-950 font-extrabold text-xs py-2.5 rounded-xl transition">Mark Served 🍽️</button>`;
+        } else if (order.status === 'served') {
+          nextActionBtn = `<button type="button" onclick="advanceOrderStatus('${order.id}', 'paid')" class="flex-1 bg-gold-500 hover:bg-gold-400 text-lounge-950 font-extrabold text-xs py-2.5 rounded-xl transition">Mark Paid 💰</button>`;
+        }
+
+        return `
+          <div class="bg-lounge-900 border ${statusStyles.bg} rounded-2xl p-4 flex flex-col justify-between gap-3.5 shadow-lg">
+            <div class="space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="font-display font-extrabold text-sm text-gold-400">#${order.id}</span>
+                  <h3 class="font-display font-extrabold text-base text-white">${escapeHtml(order.table)}</h3>
+                  <p class="text-[11px] text-slate-400">${escapeHtml(order.guestName)} • ${timeStr}</p>
+                </div>
+                <span class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${statusStyles.badge}">
+                  ${statusStyles.label}
+                </span>
+              </div>
+
+              <div class="bg-lounge-950/80 rounded-xl p-3 space-y-1.5 border border-white/5">
+                ${order.items.map(i => `
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-slate-200 font-medium">${i.qty}× ${escapeHtml(i.name)}</span>
+                    <span class="text-slate-400 font-semibold">৳${i.price * i.qty}</span>
+                  </div>
+                `).join('')}
+              </div>
+
+              ${order.notes ? `<p class="text-xs bg-amber-500/10 border border-amber-500/30 text-amber-200 px-3 py-1.5 rounded-lg">📝 ${escapeHtml(order.notes)}</p>` : ''}
+            </div>
+
+            <div class="space-y-2.5 pt-2 border-t border-white/10">
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-slate-400 font-semibold">Order Total</span>
+                <span class="font-display font-extrabold text-lg text-white">৳${order.total}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                ${nextActionBtn}
+                <button type="button" onclick="openReceiptModal('${order.id}')" class="px-3 py-2.5 rounded-xl bg-lounge-800 hover:bg-lounge-700 text-slate-200 text-xs font-bold transition">
+                  Ticket 🧾
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function advanceOrderStatus(orderId, newStatus) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      order.status = newStatus;
+      broadcastSync();
+      refreshAllViews();
+      showToast(`Order #${order.id} updated to ${newStatus.toUpperCase()}`, 'info');
+    }
+
+    function archivePaidOrders() {
+      const paidCount = orders.filter(o => o.status === 'paid').length;
+      if (paidCount === 0) {
+        showToast('No paid orders to clear.', 'info');
+        return;
+      }
+      orders = orders.filter(o => o.status !== 'paid');
+      broadcastSync();
+      refreshAllViews();
+      showToast(`Cleared ${paidCount} completed order(s).`);
+    }
+
+    function createDemoOrder() {
+      const randomStation = STATIONS[Math.floor(Math.random() * STATIONS.length)];
+      const sampleItems = [
+        menuItems[0] || DEFAULT_MENU[0],
+        menuItems[3] || DEFAULT_MENU[3],
+        menuItems[9] || DEFAULT_MENU[9]
+      ].filter(Boolean);
+      const items = sampleItems.map(i => ({ id: i.id, name: i.name, price: i.price, qty: 1, emoji: i.emoji }));
+      const total = items.reduce((s, i) => s + i.price * i.qty, 0);
+
+      const demoOrder = {
+        id: `ORD-${orderSeq++}`,
+        table: randomStation,
+        guestName: 'Test Player',
+        notes: 'Extra crispy wings please',
+        items,
+        total,
+        status: 'pending',
+        createdAt: new Date().toISOString()
+      };
+
+      orders.unshift(demoOrder);
+      broadcastSync();
+      playOrderChime();
+      refreshAllViews();
+      showToast(`Test order #${demoOrder.id} arrived for ${randomStation}!`);
+    }
+
+    // =========================================================================
+    // RECEIPT / TICKET MODAL
+    // =========================================================================
+    function openReceiptModal(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      document.getElementById('receipt-order-id').textContent = `#${order.id} • ${order.table}`;
+      const timeStr = new Date(order.createdAt).toLocaleString([], { hour: '2-digit', minute: '2-digit', month: 'short', day: 'numeric' });
+      document.getElementById('receipt-body').innerHTML = `
+        <div class="flex justify-between text-xs text-slate-400">
+          <span>Guest: <strong class="text-white">${escapeHtml(order.guestName)}</strong></span>
+          <span>${timeStr}</span>
+        </div>
+        <div class="bg-lounge-950 rounded-2xl p-3.5 border border-white/10 space-y-2">
+          ${order.items.map(i => `
+            <div class="flex justify-between text-xs sm:text-sm">
+              <span class="text-slate-200">${i.qty}× ${escapeHtml(i.name)}</span>
+              <span class="font-bold text-white">৳${i.price * i.qty}</span>
+            </div>
+          `).join('')}
+        </div>
+        ${order.notes ? `<p class="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5">Note: ${escapeHtml(order.notes)}</p>` : ''}
+        <div class="flex justify-between items-center pt-2 border-t border-white/10">
+          <span class="font-bold text-slate-300">Total Amount</span>
+          <span class="font-display font-extrabold text-xl text-gold-400">৳${order.total}</span>
+        </div>
+      `;
+      document.getElementById('receipt-modal').classList.remove('hidden');
+    }
+
+    function closeReceiptModal() {
+      document.getElementById('receipt-modal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // MENU MANAGER MODAL
+    // =========================================================================
+    function openMenuManagerModal() {
+      renderMenuManagerList();
+      document.getElementById('menu-manager-modal').classList.remove('hidden');
+    }
+
+    function closeMenuManagerModal() {
+      document.getElementById('menu-manager-modal').classList.add('hidden');
+    }
+
+    function renderMenuManagerList() {
+      const container = document.getElementById('menu-manager-list');
+      container.innerHTML = menuItems.map(item => `
+        <div class="flex items-center justify-between gap-2 bg-lounge-950 border border-white/10 rounded-xl p-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-xl">${item.emoji || '🍽️'}</span>
+            <div class="min-w-0">
+              <p class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(item.name)}</p>
+              <p class="text-[11px] text-slate-400">${item.category} • <span class="text-gold-400 font-bold">৳${item.price}</span></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="toggleItemAvailability('${item.id}')"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${item.available !== false ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+              ${item.available !== false ? 'In Stock' : 'Sold Out'}
+            </button>
+            <button type="button" onclick="editMenuItem('${item.id}')" class="px-2.5 py-1 rounded-lg bg-lounge-800 hover:bg-lounge-700 text-xs font-bold text-slate-200">Edit</button>
+            <button type="button" onclick="deleteMenuItem('${item.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-xs font-bold text-rose-300">Del</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function editMenuItem(id) {
+      const item = menuItems.find(m => m.id === id);
+      if (!item) return;
+      document.getElementById('edit-item-id').value = item.id;
+      document.getElementById('edit-item-name').value = item.name;
+      document.getElementById('edit-item-category').value = item.category;
+      document.getElementById('edit-item-price').value = item.price;
+      document.getElementById('edit-item-emoji').value = item.emoji || '🍽️';
+      document.getElementById('edit-item-desc').value = item.desc || '';
+    }
+
+    function resetMenuForm() {
+      document.getElementById('menu-item-form').reset();
+      document.getElementById('edit-item-id').value = '';
+    }
+
+    function saveMenuItem(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-item-id').value;
+      const name = document.getElementById('edit-item-name').value.trim();
+      const category = document.getElementById('edit-item-category').value;
+      const price = Number(document.getElementById('edit-item-price').value);
+      const emoji = document.getElementById('edit-item-emoji').value.trim() || '🍽️';
+      const desc = document.getElementById('edit-item-desc').value.trim();
+
+      if (!name || price <= 0) return;
+
+      if (id) {
+        const idx = menuItems.findIndex(m => m.id === id);
+        if (idx !== -1) {
+          menuItems[idx] = { ...menuItems[idx], name, category, price, emoji, desc };
+          showToast(`Updated "${name}"`);
+        }
+      } else {
+        menuItems.push({
+          id: 'm' + Date.now(),
+          name,
+          category,
+          price,
+          emoji,
+          desc,
+          available: true
+        });
+        showToast(`Added "${name}" to menu`);
+      }
+
+      resetMenuForm();
+      broadcastSync();
+      renderMenuManagerList();
+      renderCategoryPills();
+      renderGuestMenu();
+    }
+
+    function toggleItemAvailability(id) {
+      const item = menuItems.find(m => m.id === id);
+      if (!item) return;
+      item.available = item.available === false ? true : false;
+      broadcastSync();
+      renderMenuManagerList();
+      renderGuestMenu();
+    }
+
+    function deleteMenuItem(id) {
+      menuItems = menuItems.filter(m => m.id !== id);
+      delete cart[id];
+      broadcastSync();
+      renderMenuManagerList();
+      renderCategoryPills();
+      renderGuestMenu();
+      updateGuestCartBar();
+      showToast('Menu item removed', 'info');
+    }
+
+    // =========================================================================
+    // QR CODE STUDIO
+    // =========================================================================
+    function initQRStudio() {
+      const grid = document.getElementById('qr-station-grid');
+      grid.innerHTML = STATIONS.map(st => `
+        <button type="button" onclick="selectQRStation('${st}')" data-qr-station="${st}"
+          class="px-3 py-2.5 rounded-xl text-xs font-bold border text-left transition ${st === selectedQRStation ? 'bg-gold-500 text-lounge-950 border-gold-400' : 'bg-lounge-900 text-slate-300 border-white/10 hover:border-gold-500/40'}">
+          ${st.startsWith('Billiard') ? '🎱' : '🛋️'} ${st}
+        </button>
+      `).join('');
+
+      resetBaseUrlToCurrent();
+      checkHostingEnvironment();
+    }
+
+    function checkHostingEnvironment() {
+      const loc = window.location;
+      const isLocal = loc.protocol === 'file:' || loc.protocol === 'blob:' || loc.protocol === 'about:' || loc.hostname === 'localhost' || loc.hostname === '127.0.0.1';
+      if (isLocal) {
+        document.getElementById('hosting-warning-banner').classList.remove('hidden');
+        document.getElementById('detected-origin-text').textContent = loc.protocol + '//' + (loc.host || 'local-file');
+      }
+    }
+
+    function resetBaseUrlToCurrent() {
+      const cleanUrl = window.location.href.split('?')[0].split('#')[0];
+      document.getElementById('qr-base-url-input').value = cleanUrl.startsWith('http') ? cleanUrl : 'https://rush-billiard-cafe.netlify.app/index.html';
+      regenerateActiveQR();
+    }
+
+    function selectQRStation(station) {
+      selectedQRStation = station;
+      document.querySelectorAll('[data-qr-station]').forEach(btn => {
+        if (btn.getAttribute('data-qr-station') === station) {
+          btn.className = 'px-3 py-2.5 rounded-xl text-xs font-bold border text-left transition bg-gold-500 text-lounge-950 border-gold-400';
+        } else {
+          btn.className = 'px-3 py-2.5 rounded-xl text-xs font-bold border text-left transition bg-lounge-900 text-slate-300 border-white/10 hover:border-gold-500/40';
+        }
+      });
+      regenerateActiveQR();
+    }
+
+    function getActiveQRUrl() {
+      const base = (document.getElementById('qr-base-url-input').value || '').trim() || 'https://rush-billiard-cafe.netlify.app/index.html';
+      const sep = base.includes('?') ? '&' : '?';
+      return `${base}${sep}table=${encodeURIComponent(selectedQRStation)}`;
+    }
+
+    function regenerateActiveQR() {
+      const fullUrl = getActiveQRUrl();
+      document.getElementById('qr-full-preview-url').textContent = fullUrl;
+      document.getElementById('qr-card-table-name').textContent = selectedQRStation;
+
+      const container = document.getElementById('qr-code-container');
+      container.innerHTML = '';
+      try {
+        if (typeof QRCode !== 'undefined') {
+          qrCodeInstance = new QRCode(container, {
+            text: fullUrl,
+            width: 196,
+            height: 196,
+            colorDark: '#090D10',
+            colorLight: '#FFFFFF',
+            correctLevel: QRCode.CorrectLevel.H
+          });
+        } else {
+          container.innerHTML = `<div class="w-48 h-48 flex items-center justify-center text-xs text-slate-700 font-bold text-center p-4">QR Generator Ready Online</div>`;
+        }
+      } catch (e) {
+        container.innerHTML = `<div class="w-48 h-48 flex items-center justify-center text-xs text-slate-700 font-bold text-center p-4">QR Preview</div>`;
+      }
+    }
+
+    function downloadQRCodePNG() {
+      const container = document.getElementById('qr-code-container');
+      const canvas = container.querySelector('canvas');
+      const img = container.querySelector('img');
+      let dataUrl = '';
+      if (canvas) {
+        dataUrl = canvas.toDataURL('image/png');
+      } else if (img && img.src) {
+        dataUrl = img.src;
+      }
+      if (!dataUrl) {
+        showToast('QR code image not ready yet.', 'error');
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `${selectedQRStation.toLowerCase().replace(/\s+/g, '-')}-qr.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast(`Downloaded QR for ${selectedQRStation}`);
+    }
+
+    function simulateQRScan() {
+      setGuestTable(selectedQRStation, true);
+      switchView('guest');
+      showToast(`QR Scanned! Locked to ${selectedQRStation}`);
+    }
+
+    function copyQRUrl() {
+      const url = getActiveQRUrl();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          showToast('Table QR link copied!');
+        }).catch(() => fallbackCopy(url));
+      } else {
+        fallbackCopy(url);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Table QR link copied!');
+      } catch (e) {
+        showToast('Could not copy link', 'error');
+      }
+      ta.remove();
+    }
+
+    // =========================================================================
+    // UTILITIES & INIT
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function refreshAllViews() {
+      renderCategoryPills();
+      renderGuestMenu();
+      renderGuestTracker();
+      updateGuestCartBar();
+      renderCounterBoard();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initSync();
+      initTableDropdown();
+      initQRStudio();
+      refreshAllViews();
+    });
+  </script>
+</body>
+</html>
